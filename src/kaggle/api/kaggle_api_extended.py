@@ -604,7 +604,11 @@ class ResumableUploadContext(object):
         Returns:
             str: The path to the upload info file.
         """
-        return os.path.join(self._temp_dir, "%s.json" % path.replace(os.path.sep, "_").replace(":", "_"))
+        # Flatten BOTH path separators, not just os.path.sep. On Windows os.path.sep is "\\",
+        # so a "/" in the source path survives and is then treated by the OS as a directory
+        # separator -> the info file lands in a never-created nested dir -> FileNotFoundError.
+        safe = path.replace("\\", "_").replace("/", "_").replace(":", "_")
+        return os.path.join(self._temp_dir, "%s.json" % safe)
 
     def new_resumable_file_upload(
         self, path: str, start_blob_upload_request: ApiStartBlobUploadRequest

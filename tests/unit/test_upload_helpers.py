@@ -615,6 +615,24 @@ class TestResumableFileUpload(unittest.TestCase):
             self.assertFalse(file_upload.can_resume)
             self.assertIn("Error while trying to load upload info", f_err.getvalue())
 
+    @patch("kaggle.api.kaggle_api_extended.tempfile.gettempdir")
+    def test_get_upload_info_file_path_flattens_forward_slashes(self, mock_tempdir):
+        """Regression (Windows): a "/" in the source path must be flattened, not left to become a
+        nested directory. Windows treats "/" as a path separator, so an un-flattened "/" made the
+        info file land in a never-created dir -> FileNotFoundError on `datasets create`."""
+        mock_tempdir.return_value = self.temp_dir
+        from kaggle.api.kaggle_api_extended import ResumableUploadContext
+
+        context = ResumableUploadContext(no_resume=False)
+        with context:
+            info_path = context.get_upload_info_file_path("C:/Users/x/dir/file.py")
+            # flat filename: sits directly in the temp uploads dir, no nesting
+            self.assertEqual(os.path.dirname(info_path), context._temp_dir)
+            stem = os.path.basename(info_path)
+            self.assertNotIn("/", stem)
+            self.assertNotIn("\\", stem)
+            self.assertNotIn(":", stem)
+
     def test_upload_completed_no_resume_returns_early(self):
         from kaggle.api.kaggle_api_extended import ResumableUploadContext, ResumableFileUpload
 
